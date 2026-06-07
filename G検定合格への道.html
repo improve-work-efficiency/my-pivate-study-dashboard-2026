@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>G検定合格サポート・ダッシュボード</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter & Noto Sans JP) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#f0f4ff',
+                            100: '#e1ebff',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        },
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        danger: '#ef4444',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+        }
+        /* スクロールバーのカスタマイズ */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- ヘッダー -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-primary-600 text-white p-2.5 rounded-xl shadow-md flex items-center justify-center">
+                    <i class="fa-solid fa-graduation-cap text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                        G検定合格ナビ <span class="text-xs bg-primary-100 text-primary-700 font-semibold px-2 py-0.5 rounded-full">23日超効率プラン</span>
+                    </h1>
+                    <p class="text-xs text-slate-500">6/8 〜 6/30 短期集中プログラム</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <span class="text-xs text-slate-500 hidden sm:inline" id="current-date-display">今日: 2026年6月7日</span>
+                <button onclick="resetAllData()" class="text-xs text-slate-400 hover:text-danger hover:underline transition-all flex items-center gap-1">
+                    <i class="fa-solid fa-rotate-right"></i> データ初期化
+                </button>
+            </div>
+        </div>
+        <!-- カウントダウンタイマー表示エリア -->
+        <div class="bg-slate-900 text-white py-2 text-center text-xs font-semibold flex justify-center items-center gap-2 px-4">
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-danger text-white animate-pulse">カウントダウン</span>
+            <span class="text-slate-300">目標完了日（6/30）まで残り：</span>
+            <span id="countdown-timer" class="font-mono text-sm tracking-widest text-yellow-400 font-bold">--日 --時間 --分 --秒</span>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- ダッシュボードサマリー -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <!-- 進捗メーター -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div>
+                    <h3 class="text-sm font-semibold text-slate-500 mb-1">全体進捗率</h3>
+                    <div class="flex items-baseline space-x-2">
+                        <span class="text-4xl font-extrabold text-slate-900" id="progress-percentage">0%</span>
+                        <span class="text-xs text-slate-400" id="progress-fraction">0 / 23 日</span>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                        <div id="progress-bar-fill" class="bg-success h-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2 flex justify-between">
+                        <span>完了タスク</span>
+                        <span id="completed-count-badge">0個</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- 累積勉強時間トラッカー -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div>
+                    <h3 class="text-sm font-semibold text-slate-500 mb-1">累積勉強時間</h3>
+                    <div class="flex items-baseline space-x-2">
+                        <span class="text-4xl font-extrabold text-slate-900" id="study-time-accumulated">0.0h</span>
+                        <span class="text-xs text-slate-400" id="study-time-target">/ 目標 39.5h</span>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                        <div id="study-time-bar-fill" class="bg-primary-500 h-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2 flex justify-between">
+                        <span>学習時間進捗率</span>
+                        <span id="study-time-percentage-badge">0%</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- 本日の勉強目標 -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute -right-6 -bottom-6 text-slate-100/50 text-9xl font-bold select-none pointer-events-none">
+                    <i class="fa-solid fa-calendar-day"></i>
+                </div>
+                <div class="z-10">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-full flex items-center gap-1">
+                            <i class="fa-solid fa-fire text-amber-500"></i> 本日の推奨学習
+                        </span>
+                        <span class="text-sm font-semibold text-slate-600" id="today-date-tag">6月8日 (月)</span>
+                    </div>
+                    <h2 class="text-sm font-bold text-slate-900 mb-1 line-clamp-1" id="today-task-title">参考書をざっくり流し読み</h2>
+                    <p class="text-xs text-slate-500 line-clamp-2 mb-3" id="today-task-desc">全体像をなんとなく掴む（理解度30%でOK）</p>
+                </div>
+                <div class="flex items-center justify-between mt-auto z-10 pt-2 border-t border-slate-100">
+                    <div class="flex items-center space-x-2">
+                        <span class="text-xs text-slate-400">予定:</span>
+                        <span class="text-xs font-bold text-slate-700" id="today-task-time"><i class="fa-regular fa-clock"></i> 1.0h</span>
+                    </div>
+                    <button id="today-task-btn" class="px-3 py-1.5 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-all flex items-center gap-1">
+                        <i class="fa-solid fa-check"></i> 完了
+                    </button>
+                </div>
+            </div>
+
+            <!-- 科学的メソッドのヒント -->
+            <div class="bg-gradient-to-br from-primary-900 to-indigo-950 text-white p-6 rounded-2xl shadow-md flex flex-col justify-between">
+                <div>
+                    <span class="text-[10px] uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded font-bold">科学的勉強法</span>
+                    <h3 class="text-base font-bold mt-2" id="method-tip-title">アクティブリコール</h3>
+                    <p class="text-[11px] text-indigo-200 mt-1 leading-relaxed line-clamp-3" id="method-tip-desc">ただ読むのではなく、問題集やアプリを使って「思い出す脳の働き」をトリガーにして記憶に刻みます。</p>
+                </div>
+                <div class="mt-3 flex justify-between items-center text-[10px] text-indigo-300">
+                    <span>毎日更新</span>
+                    <button onclick="rotateMethodTip()" class="hover:text-white flex items-center gap-1 transition-colors">
+                        他を見る <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- メインタブ -->
+        <div class="flex border-b border-slate-200 mb-6 space-x-2 overflow-x-auto pb-1">
+            <button onclick="switchTab('tasks')" id="tab-tasks" class="px-5 py-3 font-semibold text-sm border-b-2 border-primary-600 text-primary-600 flex items-center gap-2 whitespace-nowrap transition-all">
+                <i class="fa-regular fa-calendar-check"></i> 23日学習スケジュール
+            </button>
+            <button onclick="switchTab('dictionary')" id="tab-dictionary" class="px-5 py-3 font-semibold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300 flex items-center gap-2 whitespace-nowrap transition-all">
+                <i class="fa-solid fa-book-open"></i> 重要キーワード辞書
+            </button>
+            <button onclick="switchTab('cheatsheet')" id="tab-cheatsheet" class="px-5 py-3 font-semibold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300 flex items-center gap-2 whitespace-nowrap transition-all">
+                <i class="fa-regular fa-note-sticky"></i> 試験用チートシート
+            </button>
+            <button onclick="switchTab('youtube')" id="tab-youtube" class="px-5 py-3 font-semibold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300 flex items-center gap-2 whitespace-nowrap transition-all">
+                <i class="fa-brands fa-youtube"></i> ワイズデータYouTube解説
+            </button>
+        </div>
+
+        <!-- タブ1: スケジュールとタスク -->
+        <div id="view-tasks" class="tab-view block">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- 左側：タスク一覧 (23日間) -->
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="flex items-center justify-between bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex-wrap gap-2">
+                        <div class="flex gap-1 flex-wrap">
+                            <button onclick="filterPhase(0)" id="filter-phase-0" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-800 transition-all">すべて</button>
+                            <button onclick="filterPhase(1)" id="filter-phase-1" class="px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-slate-50 text-slate-500 border border-slate-200 transition-all">第1期: 土台</button>
+                            <button onclick="filterPhase(2)" id="filter-phase-2" class="px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-slate-50 text-slate-500 border border-slate-200 transition-all">第2期: 核心</button>
+                            <button onclick="filterPhase(3)" id="filter-phase-3" class="px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-slate-50 text-slate-500 border border-slate-200 transition-all">第3期: 仕上げ</button>
+                        </div>
+                        <div class="text-xs text-slate-400">※チェックを入れると予定実績時間が反映されます</div>
+                    </div>
+
+                    <!-- スケジュールタイムライン -->
+                    <div class="space-y-4" id="timeline-container">
+                        <!-- 動的にJavaScriptでタスクカードを生成 -->
+                    </div>
+                </div>
+
+                <!-- 右側：サイドバー（分析・カスタムタスク） -->
+                <div class="space-y-6">
+                    <!-- 進捗分析グラフ -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                        <h3 class="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-pie text-primary-500"></i> フェーズ別完了率
+                        </h3>
+                        <div class="relative w-full h-48 flex items-center justify-center">
+                            <canvas id="phaseChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- カスタムTODO追加 -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                        <h3 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-circle-plus text-success"></i> 個人タスクの追加
+                        </h3>
+                        <p class="text-xs text-slate-400 mb-4">参考書の苦手な章、個人的な補強プランなどを自由にメモタスクとして追加できます。</p>
+                        <form id="custom-task-form" onsubmit="addCustomTask(event)" class="space-y-3">
+                            <div>
+                                <label class="block text-xs text-slate-500 mb-1">期日</label>
+                                <select id="custom-task-date" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg p-2 focus:ring-1 focus:ring-primary-500 focus:outline-none">
+                                    <!-- 動的に日付オプションを挿入 -->
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-500 mb-1">タスク名</label>
+                                <input type="text" id="custom-task-title" required placeholder="例: 決定木のアルゴリズムを再読" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg p-2 focus:ring-1 focus:ring-primary-500 focus:outline-none">
+                            </div>
+                            <button type="submit" class="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg shadow transition-all">
+                                タスクを追加する
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- 科学的アドバイスボード -->
+                    <div class="bg-emerald-50 border border-emerald-200 p-5 rounded-2xl">
+                        <h4 class="text-xs font-extrabold text-emerald-800 uppercase tracking-wider mb-2 flex items-center gap-1">
+                            <i class="fa-solid fa-brain"></i> G検定ハック！
+                        </h4>
+                        <p class="text-xs text-emerald-700 leading-relaxed">
+                            非エンジニア合格者の多くは、数式を「暗記」するのではなく、<strong>「なぜその技術が生まれ、何に強いのか」</strong>という言葉の関係性で理解しています。1問1答アプリを解くときは、間違えた用語を辞書（次のタブ）で調べ、このダッシュボードのチートシートに登録していくと学習速度が3倍に跳ね上がります。
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- タブ2: 重要キーワード辞書 -->
+        <div id="view-dictionary" class="tab-view hidden">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm mb-6">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">G検定頻出・キーワード辞書</h2>
+                        <p class="text-xs text-slate-500">非エンジニアでもイメージで理解できるように、数式を使わず噛み砕いて解説しています。</p>
+                    </div>
+                    <!-- 検索とフィルター -->
+                    <div class="flex gap-2 max-w-md w-full">
+                        <div class="relative flex-grow">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-sm"></i>
+                            <input type="text" id="keyword-search" oninput="searchKeywords()" placeholder="CNN, 過学習, 著作権..." class="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:ring-1 focus:ring-primary-500 focus:outline-none">
+                        </div>
+                        <select id="keyword-category" onchange="filterKeywords()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:ring-1 focus:ring-primary-500 focus:outline-none">
+                            <option value="all">すべて</option>
+                            <option value="history">歴史・概要</option>
+                            <option value="ml">機械学習</option>
+                            <option value="dl">ディープラーニング</option>
+                            <option value="ethics">法律・倫理</option>
+                            <option value="trend">最新トレンド・時事</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 辞書カードグリッド -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="dictionary-container">
+                    <!-- 動的にJSで生成 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- タブ3: 試験用チートシート -->
+        <div id="view-cheatsheet" class="tab-view hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- 左・中：自分のチートシート編集・表示 -->
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
+                            <div>
+                                <h2 class="text-base font-bold text-slate-900">試験用オリジナル・チートシート</h2>
+                                <p class="text-xs text-slate-500">試験中（自宅オンライン）に素早く参照できるよう、どうしても覚えられない数式、歴史の年代、法律、人名をまとめましょう。</p>
+                            </div>
+                            <button onclick="exportCheatSheet()" class="text-xs px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg transition-all flex items-center gap-1">
+                                <i class="fa-solid fa-copy"></i> クリップボードにコピー
+                            </button>
+                        </div>
+                        
+                        <textarea id="cheat-sheet-textarea" oninput="saveCheatSheet()" class="w-full h-[500px] p-4 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:ring-1 focus:ring-primary-500 focus:outline-none leading-relaxed font-mono" placeholder="【G検定用 チートシート・カンペメモ】&#10;ここに自由にメモを入力してください。自動保存されます。&#10;&#10;■ 人名とキーワード&#10;・ダートマス会議（1956年）：ジョン・マッカーシー（AIという言葉を初定義）&#10;・ディープブルー：チェスで世界王者に勝利（1997年）&#10;・AlphaGo：囲碁でイ・セドルに勝利（2016年）&#10;&#10;■ 法律・倫理&#10;・著作権法第30条の4：AI開発での著作物の「非享受目的」の利用が可能。&#10;・EU AI規則：禁止、高リスク、限定的リスク、最小リスクに分類。&#10;&#10;■ 混同しやすい手法&#10;・L1正則化（Lasso）：特徴量をスパース（不要な重みを0に）にする。&#10;・L2正則化（Ridge）：全体的に重みの値を滑らかに小さくする。"></textarea>
+                        
+                        <p class="text-[11px] text-slate-400 mt-2 flex justify-between">
+                            <span>※入力内容は自動でローカルストレージに保存されます</span>
+                            <span id="save-status" class="text-success"><i class="fa-solid fa-cloud-arrow-up"></i> 自動保存中</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 右：クイックリファレンス（チートシートにコピペ用） -->
+                <div class="space-y-6">
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                        <h3 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-bolt text-amber-500"></i> チートシート用おすすめ素材
+                        </h3>
+                        <p class="text-xs text-slate-500 mb-4">クリックするだけで、左のチートシート末尾に自動追加されます。</p>
+                        <div class="space-y-2 max-h-[500px] overflow-y-auto pr-1">
+                            <button onclick="appendCheatText('【歴史】\n・1956年：ダートマス会議（AI命名、ジョン・マッカーシーら）\n・1997年：DeepBlue（チェス勝利）\n・2012年：ImageNet（AlexNetが圧倒的精度で優勝。第3次ブーム）\n・2016年：AlphaGo（囲碁勝利）\n')" class="w-full text-left p-3 rounded-lg bg-slate-50 hover:bg-slate-100 text-xs border border-slate-100 transition-all">
+                                <div class="font-bold text-slate-700">AIの超重要年表・人名</div>
+                                <div class="text-[10px] text-slate-400 mt-1 truncate">ダートマス、AlexNet、AlphaGo</div>
+                            </button>
+                            <button onclick="appendCheatText('【活性化関数】\n・シグモイド関数：出力は0〜1。勾配消失問題が起きやすい。\n・ReLU関数：入力が0以下なら0、0超ならそのまま出力。現代の主流。\n・ソフトマックス関数：多クラス分類の出力層。出力の合計が1.0（確率）になる。\n')" class="w-full text-left p-3 rounded-lg bg-slate-50 hover:bg-slate-100 text-xs border border-slate-100 transition-all">
+                                <div class="font-bold text-slate-700">代表的な活性化関数</div>
+                                <div class="text-[10px] text-slate-400 mt-1 truncate">シグモイド, ReLU, ソフトマックス</div>
+                            </button>
+                            <button onclick="appendCheatText('【評価指標】\n・正解率（Accuracy）：全体の正解割合。\n・適合率（Precision）：予測が「正」の中で本当に「正」だった割合（偽陽性を嫌うとき、スパム判定など）。\n・再現率（Recall）：実態が「正」の中で正しく「正」と予測した割合（見落としを嫌うとき、病気の検知など）。\n・F値（F-measure）：適合率と再現率の調和平均。\n')" class="w-full text-left p-3 rounded-lg bg-slate-50 hover:bg-slate-100 text-xs border border-slate-100 transition-all">
+                                <div class="font-bold text-slate-700">混同行列・評価指標</div>
+                                <div class="text-[10px] text-slate-400 mt-1 truncate">Precision, Recall, F1-Score</div>
+                            </button>
+                            <button onclick="appendCheatText('【法律・AI倫理】\n・個人情報保護法：仮名加工情報（内部分析用）、匿名加工情報（第三者提供用）。\n・著作権法30条の4：AI学習のための利用は、著作権者の利益を不当に害さない限り可能。\n・AI事業者ガイドライン（2024）：経済産業省・総務省。開発者・提供者・利用者の役割分担。\n')" class="w-full text-left p-3 rounded-lg bg-slate-50 hover:bg-slate-100 text-xs border border-slate-100 transition-all">
+                                <div class="font-bold text-slate-700">法律・ガイドライン</div>
+                                <div class="text-[10px] text-slate-400 mt-1 truncate">著作権30条4, AI事業者ガイドライン</div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- タブ4: おすすめYouTube解説（ワイズデータ特化リニューアル） -->
+        <div id="view-youtube" class="tab-view hidden">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">ワイズデータ [社会人の教養チャンネル] 完全対応シラバス解説</h2>
+                        <p class="text-xs text-slate-500">非エンジニア向けに特化したG検定の大人気聞き流し解説シリーズ（全12本）。どの回がどのシラバス分野に対応しているかをまとめました。</p>
+                    </div>
+                    <a href="https://www.youtube.com/@YsDataTV" target="_blank" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-2 transition-all shrink-0">
+                        <i class="fa-brands fa-youtube text-lg"></i> ワイズデータ公式ch
+                    </a>
+                </div>
+
+                <!-- ワイズデータ動画一覧 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="youtube-playlist-container">
+                    <!-- 動的にJSで生成 -->
+                </div>
+
+                <div class="mt-8 border-t border-slate-200 pt-6">
+                    <h3 class="text-xs font-extrabold text-slate-400 uppercase tracking-wider mb-3">YouTubeを効果的に使う「科学的メソッド」</h3>
+                    <ul class="space-y-2 text-xs text-slate-600">
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-circle-check text-success mt-0.5"></i>
+                            <span><strong>ただ観るのではなく、1.5倍速で再生する：</strong> 短い時間で集中してインプットを行い、余った時間を「1問1答アプリを解く（アウトプット）」時間へと充てます。</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-circle-check text-success mt-0.5"></i>
+                            <span><strong>観終わったらすぐに誰かに説明するように書き出す：</strong> 動画を観た直後に、キーワードを3つ紙やチートシートに自分の言葉で書き出すと、記憶の保持率が劇的に上がります。</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- フッター -->
+    <footer class="bg-slate-900 text-slate-400 py-6 border-t border-slate-800 text-xs">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div>
+                G検定合格サポート・ダッシュボード
+            </div>
+            <div class="flex space-x-4">
+                <span>6/8 スタート → 6/30 合格への最短パス</span>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 1. デフォルトタスクの定義 (6/8 〜 6/30)
+        // ワイズデータの全12回をスケジュールに厳密にマッピング
+        const defaultTasks = [
+            { id: 1, date: '2026-06-08', day: '月', phase: 1, title: '参考書の流し読み & 勉強法の把握', duration: 1.0, actualDuration: 0, details: '参考書をじっくり読まず、全体をパラパラ読みします。さらにYouTube【合格までの勉強方法】の動画（約55分）を視聴し、全体の学習戦略を理解します。', status: 'todo' },
+            { id: 2, date: '2026-06-09', day: '火', phase: 1, title: '人工知能基本のインプット（動画①②）', duration: 1.0, actualDuration: 0, details: 'YouTubeワイズデータ【①人工知能とは】【②人工知能をめぐる動向】を視聴し、第1次〜第3次AIブーム、探索・推論、強い/弱いAIなどの歴史をイメージで掴みます。', status: 'todo' },
+            { id: 3, date: '2026-06-10', day: '水', phase: 1, title: '機械学習の基本インプット（動画③）', duration: 1.0, actualDuration: 0, details: 'YouTubeワイズデータ【③機械学習の概要】を視聴。教師あり・なし学習、評価指標（適合率・再現率など）の概要を理解します。', status: 'todo' },
+            { id: 4, date: '2026-06-11', day: '木', phase: 1, title: 'ディープラーニング基本（動画④⑤）', duration: 1.0, actualDuration: 0, details: 'YouTubeワイズデータ【④ディープラーニングの概要】【⑤要素技術】を視聴し、ニューラルネットワーク、活性化関数（ReLU等）、CNN、RNNの役割を脳にインストール。', status: 'todo' },
+            { id: 5, date: '2026-06-12', day: '金', phase: 1, title: '応用例と社会実装のインプット（動画⑥⑦）', duration: 1.0, actualDuration: 0, details: 'YouTubeワイズデータ【⑥ディープラーニングの応用例】【⑦AIの社会実装とプロジェクト】を視聴し、生成AI、GAN、PoCの進め方やデータの収集について概要を把握。', status: 'todo' },
+            { id: 6, date: '2026-06-13', day: '土', phase: 1, title: '【アプリ開始】統計数理のインプット（動画⑧）', duration: 3.0, actualDuration: 0, details: 'YouTubeワイズデータ【⑧AIに必要な数理・統計知識】を視聴。合わせて、お手持ちの「1問1答アプリ」で1〜2章をクイズ感覚でガツガツ解き始めます！', status: 'todo' },
+            { id: 7, date: '2026-06-14', day: '日', phase: 1, title: '法律・倫理のインプット（動画⑨⑩）& 復習', duration: 3.0, actualDuration: 0, details: 'YouTubeワイズデータ【⑨法律と契約】【⑩AI倫理とガイドライン】を視聴。週末のアプリで間違えた問題を、参考書を使って辞書的に確認。', status: 'todo' },
+            
+            { id: 8, date: '2026-06-15', day: '月', phase: 2, title: '機械学習・画像認識のアウトプット', duration: 1.5, actualDuration: 0, details: 'アプリで「機械学習の手法」と「画像認識（CNNなど）」を30問解く。間違えた内容はチートシートに随時コピー。', status: 'todo' },
+            { id: 9, date: '2026-06-16', day: '火', phase: 2, title: '自然言語処理＋法律倫理（交互学習）', duration: 1.5, actualDuration: 0, details: 'アプリで「自然言語処理（BERTなど）」30問に加え、あえて「法律・倫理」10問をシャッフル（交互学習の実践）', status: 'todo' },
+            { id: 10, date: '2026-06-17', day: '水', phase: 2, title: 'ディープラーニング手法の定着', duration: 1.5, actualDuration: 0, details: 'アプリでディープラーニング応用手法（GAN、強化学習、RNNなど）30問＋間違えた箇所を参考書で確認。', status: 'todo' },
+            { id: 11, date: '2026-06-18', day: '木', phase: 2, title: '重要：法律・AI倫理の集中対策', duration: 1.5, actualDuration: 0, details: '出題傾向が強まる法律（著作権法、個人情報保護法、EU AI規則等）をアプリ・参考書で40問対策。超重要日。', status: 'todo' },
+            { id: 12, date: '2026-06-19', day: '金', phase: 2, title: '苦手克服：間違い問題の再チャレンジ', duration: 1.5, actualDuration: 0, details: 'これまでにアプリで間違えた形跡のある問題だけを50問復習（間隔をあけて思い出す、分散学習の実践）。', status: 'todo' },
+            { id: 13, date: '2026-06-20', day: '土', phase: 2, title: '【アプリ2周目】前半章を高速周回', duration: 3.0, actualDuration: 0, details: '1問1答アプリの前半章（歴史・基本概念・機械学習）をハイスピードで一気に解きます。1問30秒目標。', status: 'todo' },
+            { id: 14, date: '2026-06-21', day: '日', phase: 2, title: '【アプリ2周目】後半章を高速周回', duration: 3.0, actualDuration: 0, details: '1問1答アプリの後半章（ディープラーニング応用・最新時事・法律）を全問正解目指して高速周回します。', status: 'todo' },
+            { id: 15, date: '2026-06-22', day: '月', phase: 2, title: '苦手キーワードの「書き出し」', duration: 1.5, actualDuration: 0, details: 'いまだに間違えるキーワード（例：正則化、RNN、著作権法30条の4など）をチートシートに言語化して整理。', status: 'todo' },
+            { id: 16, date: '2026-06-23', day: '火', phase: 2, title: 'ランダム模擬テスト＋法規確認', duration: 1.5, actualDuration: 0, details: 'アプリのランダムモードで50問テスト。実戦に近い問題遷移に対応できる脳スイッチを作ります。', status: 'todo' },
+            { id: 17, date: '2026-06-24', day: '水', phase: 2, title: '耳からの最終総まとめインプット', duration: 1.5, actualDuration: 0, details: 'YouTubeワイズデータ【用語解説 総まとめ】（約1時間45分）を1.5倍速で視聴。これまで溜めた「チートシート」の最終穴チェック！', status: 'todo' },
+
+            { id: 18, date: '2026-06-25', day: '木', phase: 3, title: '【オンライン模試】時間感覚を掴む', duration: 1.5, actualDuration: 0, details: 'Study AI等の無料オンライン模擬試験を1回受験。1問あたり40秒の「超ハイスピード感」に慣れておきます。', status: 'todo' },
+            { id: 19, date: '2026-06-26', day: '金', phase: 3, title: '模試徹底復習＆チートシート強化', duration: 1.5, actualDuration: 0, details: '昨日解いた模試で間違えた問題、不安だった選択肢の用語を1つ残らず調べ、チートシートへ追加。', status: 'todo' },
+            { id: 20, date: '2026-06-27', day: '土', phase: 3, title: '【本番準備】チートシート検索性の整理', duration: 3.0, actualDuration: 0, details: '本番中に素早く調べられるように、自分のチートシート（カンペ）をカテゴリ別に並び替え、見出しを整理します。', status: 'todo' },
+            { id: 21, date: '2026-06-28', day: '日', phase: 3, title: 'アプリ高速タップ最終仕上げ', duration: 3.0, actualDuration: 0, details: '1問1答アプリを最終確認。見た瞬間に正解が浮かぶようになるまで反射神経を鍛えます。', status: 'todo' },
+            { id: 22, date: '2026-06-29', day: '月', phase: 3, title: '最新トレンド・時事ニュースの確認', duration: 1.5, actualDuration: 0, details: 'ここ1年の生成AIの進展（GPT-4, Claude等の新動向）、著作権、EU AI規則、政府ガイドラインの時事確認。', status: 'todo' },
+            { id: 23, date: '2026-06-30', day: '火', phase: 3, title: '最終環境チェック＆早めの就寝！', duration: 1.0, actualDuration: 0, details: 'チートシートの配置確認、動作環境テスト。ここまでの努力を信じて早めに寝て脳を休めましょう！', status: 'todo' }
+        ];
+
+        // 2. 辞書キーワードの定義
+        const defaultKeywords = [
+            { category: 'history', term: 'ダートマス会議', desc: '1956年にアメリカで開催。ジョン・マッカーシーによって初めて「人工知能（AI）」という言葉が使われた、AI研究の起源となった会議。' },
+            { category: 'history', term: 'ディープブルー', desc: '1997年にIBMが開発したチェス専用スーパーコンピュータ。当時のチェス世界チャンピオン、ガルリ・カスパロフを破ったことで世間を驚かせた。' },
+            { category: 'history', term: 'AlphaGo（アルファ碁）', desc: 'Google傘下のDeepMind社が開発。2016年に世界トップ棋士イ・セドルを「4勝1敗」で破り、AIの歴史に大きな金字塔を打ち立てた。' },
+            { category: 'ml', term: '過学習（オーバーフィッティング）', desc: '訓練データ（手元のデータ）を過度に覚えすぎてしまい、新しい未知のデータに対する予測性能（汎化性能）が低下してしまう現象。参考書の基本頻出用語。' },
+            { category: 'ml', term: '教師あり学習', desc: '入力データとそれに対応する「正しいラベル（正解）」をセットにしてAIに学習させる手法。画像分類や売上予測などに広く使われる。' },
+            { category: 'ml', term: '教師なし学習', desc: '「正解」のないデータを与え、AI自らがデータに隠された構造やパターンを見つけ出す手法。代表例としてクラスタリング（グループ分け）がある。' },
+            { category: 'dl', term: 'CNN（畳み込みニューラルネットワーク）', desc: '主に「画像認識」の分野で非常に高い能力を発揮するネットワーク構造。画像から特徴（輪郭や模様など）を抽出する「畳み込み層」を持つ。' },
+            { category: 'dl', term: 'RNN（リカレントニューラルネットワーク）', desc: '文や音声、株価データなど、前後関係が重要な「時系列データ（シーケンス）」を処理するためのネットワーク。再帰構造を持つ。' },
+            { category: 'dl', term: '誤差逆伝播法（バックプロパゲーション）', desc: 'AIが予測した「間違いの度合い（誤差）」を、出力層から入力層へ向かって逆向きに伝搬させ、ネットワークの重みを賢く微調整する仕組み。' },
+            { category: 'dl', term: '活性化関数', desc: 'ニューラルネットワークにおいて、入力された信号の総和を次の層へ伝達する際に、どのような出力信号へ変換するかを決定する非線形関数。' },
+            { category: 'ethics', term: '著作権法30条の4', desc: '日本の著作権法で極めて重要な条文。「情報解析」の目的であれば、他者の著作物を許可なくAIの学習データとして原則使用できると定められている（日本の大きなアドバンテージ）。' },
+            { category: 'ethics', term: 'AI事業者ガイドライン', desc: '2024年に総務省・経済産業省が発表した統合ガイドライン。AIに関わる事業者（開発、提供、利用）が守るべき共通の行動指針やガバナンスを明記。' },
+            { category: 'ethics', term: 'EU AI規則', desc: '欧州連合(EU)が主導する世界初の包括的なAI法案。AIのリスクを「禁止」「高」「限定的」「最小」の4段階に分類し、厳しく安全・透明性を求める。' },
+            { category: 'trend', term: '生成AI / LLM（大規模言語モデル）', desc: '莫大なテキストデータを学習し、まるで人間のように高度な文章作成、翻訳、プログラミング等を行えるAI（ChatGPTなど）。G検定でもここ1年での出題頻度が激増。' }
+        ];
+
+        // 3. ワイズデータの全12本解説動画DB
+        const ysDataVideos = [
+            { id: 0, title: "【G検定 聞き流し】 合格までの勉強方法", label: "勉強法", duration: "約55分", words: "学習スケジュール、学習割合、使用テキスト、モチベーション", key: "勉強法" },
+            { id: 1, title: "【G検定 聞き流し】 ①人工知能とは", label: "人工知能の基本", duration: "約10分", words: "AIレベル分類、チューリングテスト、強いAI/弱いAI、中国語の部屋", key: "①人工知能とは" },
+            { id: 2, title: "【G検定 聞き流し】 ②人工知能をめぐる動向", label: "AIの歴史とブーム", duration: "約25分", words: "第1次〜第3次AIブーム、探索と推論、トイプロブレム、エキスパートシステム、フレーム問題、シンボルグラウンディング問題", key: "②人工知能をめぐる動向" },
+            { id: 3, title: "【G検定 聞き流し】 ③機械学習の概要", label: "機械学習全般", duration: "約37分", words: "教師あり/なし学習、強化学習、アンサンブル学習、過学習、ホールドアウト法、交差検証、変装関係数、評価指標（混同行列）", key: "③機械学習の概要" },
+            { id: 4, title: "【G検定 聞き流し】 ④ディープラーニングの概要", label: "深層学習の基本", duration: "約20分", words: "ニューラルネットワーク、活性化関数（シグモイド・ReLU等）、勾配消失問題、最適化アルゴリズム（SGD・Adam等）、正則化（L1・L2）", key: "④ディープラーニングの概要" },
+            { id: 5, title: "【G検定 聞き流し】 ⑤ディープラーニングの要素技術", label: "モデル・ネットワーク", duration: "約30分", words: "CNN（畳み込み層、プーリング層）、RNN、LSTM、GRU、アテンション、トランスフォーマー、バッチ正規化", key: "⑤ディープラーニングの要素技術" },
+            { id: 6, title: "【G検定 聞き流し】 ⑥ディープラーニングの応用例", label: "画像・自然言語・その他応用", duration: "約40分", words: "物体検出（YOLO等）、セグメンテーション、BERT、GPT、音声認識、GAN（生成対向ネットワーク）、深層強化学習（DQN）", key: "⑥ディープラーニングの応用例" },
+            { id: 7, title: "【G検定 聞き流し】 ⑦AIの社会実装とプロジェクト", label: "社会実装・PoC", duration: "約15分", words: "PoC（概念実証）、CRISP-DM、プロジェクトの各フェーズ、データ加工（アノテーション）、AIガバナンス", key: "⑦AIの社会実装とプロジェクト" },
+            { id: 8, title: "【G検定 聞き流し】 ⑧AIに必要な数理・統計知識", label: "数理・統計", duration: "約25分", words: "線形代数（ベクトル、行列）、微積分、確率・統計（平均、分散、標準偏差、ベイズ定理、共分散、マハラノビス距離）", key: "⑧AIに必要な数理・統計知識" },
+            { id: 9, title: "【G検定 聞き流し】 ⑨AIに関する法律と契約", label: "法律と著作権", duration: "約20分", words: "著作権法第30条の4（非享受目的の利用）、特許法、個人情報保護法（仮名加工・匿名加工）、開発契約（準委任・請負）、秘密保持契約(NDA)", key: "⑨AIに関する法律と契約" },
+            { id: 10, title: "【G検定 聞き流し】 ⑩AI倫理とガイドライン", label: "AI倫理・社会規範", duration: "約15分", words: "AI事業者ガイドライン（2024）、EU AI規則（リスク分類）、トロッコ問題、公平性・説明責任・透明性（FAT/XAI）、ELSI", key: "⑩AI倫理とガイドライン" },
+            { id: 11, title: "【G検定 聞き流し】 用語解説 総まとめ", label: "全分野総復習", duration: "約1時間45分", words: "シラバスに記載されている技術分野・法律・倫理のキーワードを網羅、耳からの最終仕上げに最適", key: "用語解説" }
+        ];
+
+        // 4. 科学的勉強法のヒント集
+        const methodTips = [
+            { title: "アクティブリコール", desc: "ただ読むのではなく、問題集やアプリを使って「思い出す脳の働き」をトリガーにして記憶に刻みます。手ぶらで頭の中で『CNNって何だっけ？』と唱えるだけでも効果があります。" },
+            { title: "分散学習（間隔反復）", desc: "今日間違えた問題を明日、3日後、7日後と、忘れた頃に繰り返し解き直します。一度に1日中同じ箇所をやり続けるより、数日あける方が記憶に圧倒的に残ります。" },
+            { title: "インターリーブ学習", desc: "同じ章だけを連続で解くのではなく、異なるテーマ（例：機械学習を20分やったら、法律を10分やる）を混ぜて勉強します。本番のランダムな出題形式で、脳が混乱しなくなります。" },
+            { title: "チャンキング法", desc: "難しい用語（例：勾配消失問題など）は、一言で説明できる超シンプルな言葉に置き換えて記憶します。複雑な概念を小さな『チャンク（塊）』として整理しましょう。" }
+        ];
+
+        // 状態保持用変数
+        let tasks = [];
+        let dictionary = [];
+        let cheatSheetText = "";
+        let currentFilterPhase = 0; // 0: すべて, 1: 第1期, 2: 第2期, 3: 第3期
+        let chartInstance = null;
+        let currentTipIndex = 0;
+
+        // 初期化処理
+        window.onload = function() {
+            // ローカルストレージからデータをロード
+            loadData();
+
+            // 「今日のタスク」自動認識とダッシュボード更新
+            updateDashboardTodayTask();
+
+            // タスクリスト、オプション、辞書、YouTube、チートシートの表示更新
+            renderTaskList();
+            renderCustomTaskDateOptions();
+            renderDictionary();
+            renderCheatSheet();
+            renderYouTubePlaylist();
+
+            // グラフの描画
+            initChart();
+
+            // 日付表示の更新（現在2026年6月7日）
+            document.getElementById('current-date-display').textContent = `今日: 2026年6月7日 (勉強開始前日)`;
+
+            // カウントダウンタイマー開始（ターゲットは2026年6月30日23時59分59秒）
+            startCountdown();
+        }
+
+        // ターゲット日（2026年6月30日）カウントダウンロジック
+        function startCountdown() {
+            const targetDate = new Date("2026-06-30T23:59:59").getTime();
+            
+            const interval = setInterval(function() {
+                const now = new Date().getTime();
+                const distance = targetDate - now;
+                
+                if (distance < 0) {
+                    clearInterval(interval);
+                    document.getElementById("countdown-timer").textContent = "本番当日（または目標完了日）になりました！全力を尽くしましょう！";
+                    return;
+                }
+                
+                const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+                
+                document.getElementById("countdown-timer").textContent = 
+                    `${days}日 ${String(hours).padStart(2, '0')}時間 ${String(minutes).padStart(2, '0')}分 ${String(seconds).padStart(2, '0')}秒`;
+            }, 1000);
+        }
+
+        // データの読み込み
+        function loadData() {
+            const savedTasks = localStorage.getItem('g_test_tasks');
+            if (savedTasks) {
+                const loaded = JSON.parse(savedTasks);
+                // 過去データに actualDuration がない場合は初期値を0に
+                tasks = loaded.map(t => ({
+                    ...t,
+                    actualDuration: t.actualDuration !== undefined ? t.actualDuration : (t.status === 'done' ? t.duration : 0)
+                }));
+            } else {
+                tasks = [...defaultTasks];
+                saveTasksToStorage();
+            }
+
+            const savedDict = localStorage.getItem('g_test_dict');
+            if (savedDict) {
+                dictionary = JSON.parse(savedDict);
+            } else {
+                dictionary = [...defaultKeywords];
+                saveDictToStorage();
+            }
+
+            const savedCheat = localStorage.getItem('g_test_cheatsheet');
+            if (savedCheat !== null) {
+                cheatSheetText = savedCheat;
+            } else {
+                cheatSheetText = ""; 
+            }
+        }
+
+        // 保存用ユーティリティ
+        function saveTasksToStorage() {
+            localStorage.setItem('g_test_tasks', JSON.stringify(tasks));
+            updateOverallProgress();
+            updateStudyTimeTracker();
+            if (chartInstance) updateChart();
+        }
+
+        function saveDictToStorage() {
+            localStorage.setItem('g_test_dict', JSON.stringify(dictionary));
+        }
+
+        function saveCheatSheet() {
+            const text = document.getElementById('cheat-sheet-textarea').value;
+            localStorage.setItem('g_test_cheatsheet', text);
+            cheatSheetText = text;
+            
+            // 保存ステータス表示を一瞬点滅
+            const status = document.getElementById('save-status');
+            status.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> 自動保存中...';
+            setTimeout(() => {
+                status.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> 自動保存中';
+            }, 800);
+        }
+
+        // チートシートにコピペ用
+        function appendCheatText(text) {
+            const area = document.getElementById('cheat-sheet-textarea');
+            area.value = area.value + "\n" + text;
+            saveCheatSheet();
+            alert("チートシートに追加しました！「試験用チートシート」タブで確認・編集してください。");
+        }
+
+        // データのリセット
+        function resetAllData() {
+            if (confirm("学習進捗、学習時間、チートシートを含むすべてのデータを初期状態にリセットしますか？")) {
+                localStorage.removeItem('g_test_tasks');
+                localStorage.removeItem('g_test_dict');
+                localStorage.removeItem('g_test_cheatsheet');
+                loadData();
+                renderTaskList();
+                renderDictionary();
+                renderCheatSheet();
+                updateDashboardTodayTask();
+                updateOverallProgress();
+                updateStudyTimeTracker();
+                if (chartInstance) updateChart();
+                alert("データを初期化しました。明日からの勉強、頑張りましょう！");
+            }
+        }
+
+        // 進捗全体のメーター計算と更新
+        function updateOverallProgress() {
+            const total = tasks.length;
+            const completed = tasks.filter(t => t.status === 'done').length;
+            const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+            document.getElementById('progress-percentage').textContent = `${percent}%`;
+            document.getElementById('progress-fraction').textContent = `${completed} / ${total} タスク`;
+            document.getElementById('progress-bar-fill').style.width = `${percent}%`;
+            document.getElementById('completed-count-badge').textContent = `${completed}個完了`;
+        }
+
+        // 勉強時間トラッカーの計算と更新
+        function updateStudyTimeTracker() {
+            // 全タスクの目標（予定）学習時間の総和を計算
+            const targetTotal = tasks.reduce((sum, t) => sum + t.duration, 0);
+            
+            // 完了したタスク、および全タスクの実績実績時間の総和を計算
+            const actualTotal = tasks.reduce((sum, t) => sum + (t.actualDuration || 0), 0);
+            
+            const studyPercent = targetTotal > 0 ? Math.round((actualTotal / targetTotal) * 100) : 0;
+
+            document.getElementById('study-time-accumulated').textContent = `${actualTotal.toFixed(1)}h`;
+            document.getElementById('study-time-target').textContent = `/ 目標 ${targetTotal.toFixed(1)}h`;
+            document.getElementById('study-time-bar-fill').style.width = `${Math.min(studyPercent, 100)}%`;
+            document.getElementById('study-time-percentage-badge').textContent = `${studyPercent}%`;
+        }
+
+        // 各タスクの実績時間を変更（調整用）
+        function adjustActualDuration(taskId, amount) {
+            const index = tasks.findIndex(t => t.id === taskId);
+            if (index !== -1) {
+                let current = tasks[index].actualDuration || 0;
+                current = Math.max(0, current + amount);
+                tasks[index].actualDuration = parseFloat(current.toFixed(1));
+                
+                // 実績時間が0より大きいのに未完了の場合、自動で完了ステータスに（親切設計）
+                if (current > 0 && tasks[index].status !== 'done') {
+                    tasks[index].status = 'done';
+                } else if (current === 0 && tasks[index].status === 'done') {
+                    tasks[index].status = 'todo';
+                }
+
+                saveTasksToStorage();
+                renderTaskList();
+                updateDashboardTodayTask();
+            }
+        }
+
+        // 「本日のタスク」をダッシュボードに反映する
+        function updateDashboardTodayTask() {
+            // 本日は2026-06-07、学習開始は明日2026-06-08から
+            const targetDate = '2026-06-08'; 
+            const todayTask = tasks.find(t => t.date === targetDate);
+
+            if (todayTask) {
+                document.getElementById('today-date-tag').innerHTML = `<i class="fa-solid fa-calendar-day text-primary-500"></i> ${todayTask.date.split('-')[1]}月${todayTask.date.split('-')[2]}日 (${todayTask.day})`;
+                document.getElementById('today-task-title').textContent = todayTask.title;
+                document.getElementById('today-task-desc').textContent = todayTask.details;
+                document.getElementById('today-task-time').innerHTML = `<i class="fa-regular fa-clock"></i> ${todayTask.duration}h (実績:${todayTask.actualDuration || 0}h)`;
+
+                const btn = document.getElementById('today-task-btn');
+                if (todayTask.status === 'done') {
+                    btn.className = "px-3 py-1.5 bg-success text-white text-xs font-semibold rounded-lg shadow-sm flex items-center gap-1 cursor-default";
+                    btn.innerHTML = `<i class="fa-solid fa-circle-check"></i> 本日完了！`;
+                    btn.onclick = null;
+                } else {
+                    btn.className = "px-3 py-1.5 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-all flex items-center gap-1";
+                    btn.innerHTML = `<i class="fa-solid fa-check"></i> 完了`;
+                    btn.onclick = function() {
+                        toggleTaskStatus(todayTask.id);
+                        updateDashboardTodayTask();
+                    };
+                }
+            }
+        }
+
+        // チップローテーション
+        function rotateMethodTip() {
+            currentTipIndex = (currentTipIndex + 1) % methodTips.length;
+            document.getElementById('method-tip-title').textContent = methodTips[currentTipIndex].title;
+            document.getElementById('method-tip-desc').textContent = methodTips[currentTipIndex].desc;
+        }
+
+        // タブ切り替え
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-view').forEach(view => {
+                view.classList.add('hidden');
+            });
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+            // ボタンの装飾切り替え
+            const tabs = ['tasks', 'dictionary', 'cheatsheet', 'youtube'];
+            tabs.forEach(t => {
+                const tabBtn = document.getElementById(`tab-${t}`);
+                if (t === tabName) {
+                    tabBtn.className = "px-5 py-3 font-semibold text-sm border-b-2 border-primary-600 text-primary-600 flex items-center gap-2 whitespace-nowrap transition-all";
+                } else {
+                    tabBtn.className = "px-5 py-3 font-semibold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300 flex items-center gap-2 whitespace-nowrap transition-all";
+                }
+            });
+        }
+
+        // タスクリスト（23日間タイムライン）のレンダリング
+        function renderTaskList() {
+            const container = document.getElementById('timeline-container');
+            container.innerHTML = '';
+
+            // フィルター適用
+            const filteredTasks = tasks.filter(t => {
+                if (currentFilterPhase === 0) return true;
+                return t.phase === currentFilterPhase;
+            });
+
+            if (filteredTasks.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white p-8 rounded-2xl border border-slate-200 text-center text-slate-400 text-xs">
+                        タスクがありません
+                    </div>
+                `;
+                return;
+            }
+
+            filteredTasks.forEach(task => {
+                const isDone = task.status === 'done';
+                const isCustom = !task.phase; // phase属性がなければカスタムタスク
+
+                // フェーズの色バッジ
+                let phaseBadge = '';
+                if (task.phase === 1) {
+                    phaseBadge = '<span class="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded">第1期: 土台</span>';
+                } else if (task.phase === 2) {
+                    phaseBadge = '<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded">第2期: 核心</span>';
+                } else if (task.phase === 3) {
+                    phaseBadge = '<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded">第3期: 仕上げ</span>';
+                } else {
+                    phaseBadge = '<span class="bg-purple-100 text-purple-800 text-[10px] font-bold px-2 py-0.5 rounded">カスタム</span>';
+                }
+
+                const cardClass = isDone 
+                    ? "bg-slate-50 border-slate-200 opacity-90" 
+                    : "bg-white border-slate-200 hover:shadow-md hover:border-primary-200";
+
+                const dateParts = task.date.split('-');
+                const displayDate = `${parseInt(dateParts[1])}/${parseInt(dateParts[2])}`;
+                
+                const actualVal = task.actualDuration || 0;
+
+                const cardHtml = `
+                    <div class="p-5 rounded-xl border transition-all ${cardClass} flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="flex items-start space-x-4 flex-grow">
+                            <!-- チェックボックス部分 -->
+                            <button onclick="toggleTaskStatus(${task.id})" class="mt-1 flex-shrink-0 w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-colors ${isDone ? 'bg-success border-success text-white' : 'border-slate-300 hover:border-primary-500 bg-white'}" aria-label="タスク完了トグル">
+                                ${isDone ? '<i class="fa-solid fa-check text-sm"></i>' : ''}
+                            </button>
+
+                            <div class="flex-grow">
+                                <div class="flex items-center space-x-2 flex-wrap gap-y-1 mb-1">
+                                    <span class="text-xs font-bold text-slate-400 font-mono">${displayDate} (${task.day})</span>
+                                    ${phaseBadge}
+                                    <span class="text-xs text-slate-500 font-medium"><i class="fa-regular fa-clock"></i> 予定時間: ${task.duration}h</span>
+                                </div>
+                                <h3 class="text-sm font-bold ${isDone ? 'text-slate-500 line-through' : 'text-slate-900'}">${task.title}</h3>
+                                <p class="text-xs text-slate-500 mt-1 leading-relaxed max-w-2xl">${task.details}</p>
+                            </div>
+                        </div>
+
+                        <!-- 勉強実績時間の調整UI（本日のアップデート！） -->
+                        <div class="flex items-center justify-between lg:justify-end space-x-4 lg:self-center pl-10 lg:pl-0 border-t border-slate-100 lg:border-t-0 pt-3 lg:pt-0">
+                            <div class="flex items-center space-x-2 bg-slate-100/80 p-1.5 rounded-lg border border-slate-200">
+                                <span class="text-[10px] text-slate-500 font-bold px-1">実績:</span>
+                                <button onclick="adjustActualDuration(${task.id}, -0.5)" class="w-5 h-5 bg-white text-slate-600 hover:bg-slate-200 text-xs font-bold flex items-center justify-center rounded border border-slate-300">-</button>
+                                <span class="text-xs font-mono font-extrabold text-slate-800 w-8 text-center">${actualVal.toFixed(1)}h</span>
+                                <button onclick="adjustActualDuration(${task.id}, 0.5)" class="w-5 h-5 bg-white text-slate-600 hover:bg-slate-200 text-xs font-bold flex items-center justify-center rounded border border-slate-300">+</button>
+                            </div>
+                            
+                            <div class="flex items-center space-x-3">
+                                ${isCustom ? `
+                                    <button onclick="deleteCustomTask(${task.id})" class="text-xs text-danger/70 hover:text-danger hover:underline">
+                                        <i class="fa-regular fa-trash-can"></i> 削除
+                                    </button>
+                                ` : ''}
+                                <span class="text-xs font-bold px-2.5 py-1 rounded-full ${isDone ? 'bg-emerald-100 text-success' : 'bg-slate-100 text-slate-600'}">
+                                    ${isDone ? '完了' : '未完了'}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += cardHtml;
+            });
+
+            updateOverallProgress();
+            updateStudyTimeTracker();
+        }
+
+        // タスクステータスのトグル
+        function toggleTaskStatus(id) {
+            const index = tasks.findIndex(t => t.id === id);
+            if (index !== -1) {
+                const isCompleting = tasks[index].status !== 'done';
+                tasks[index].status = isCompleting ? 'done' : 'todo';
+                
+                // 完了にする時は予定時間を実績時間のデフォルト値に、未完了にする時は実績時間を0に
+                tasks[index].actualDuration = isCompleting ? tasks[index].duration : 0;
+                
+                saveTasksToStorage();
+                renderTaskList();
+                updateDashboardTodayTask();
+            }
+        }
+
+        // フィルターボタン適用
+        function filterPhase(phase) {
+            currentFilterPhase = phase;
+            // ボタンのアクティブデコレーション切り替え
+            for (let p = 0; p <= 3; p++) {
+                const btn = document.getElementById(`filter-phase-${p}`);
+                if (p === phase) {
+                    btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition-all";
+                } else {
+                    btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-slate-50 text-slate-500 border border-slate-200 transition-all";
+                }
+            }
+            renderTaskList();
+        }
+
+        // カスタムタスク用日付ドロップダウン初期化
+        function renderCustomTaskDateOptions() {
+            const select = document.getElementById('custom-task-date');
+            select.innerHTML = '';
+            tasks.filter(t => t.phase).forEach(t => {
+                const dateParts = t.date.split('-');
+                select.innerHTML += `<option value="${t.date}">${dateParts[1]}/${dateParts[2]} (${t.day})</option>`;
+            });
+        }
+
+        // カスタムタスクの追加
+        function addCustomTask(event) {
+            event.preventDefault();
+            const date = document.getElementById('custom-task-date').value;
+            const title = document.getElementById('custom-task-title').value;
+            
+            // 曜日を取得
+            const refTask = tasks.find(t => t.date === date);
+            const day = refTask ? refTask.day : '月';
+
+            const newTask = {
+                id: Date.now(), // ユニークID
+                date: date,
+                day: day,
+                phase: null, // カスタムタスクはphaseなし
+                title: title,
+                duration: 0.5, // 予定デフォルト値
+                actualDuration: 0,
+                details: '【追加タスク】自分で設定した個別タスクです。',
+                status: 'todo'
+            };
+
+            tasks.push(newTask);
+            
+            // 日付順、およびphase順で並び替えて保存
+            tasks.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+            saveTasksToStorage();
+            renderTaskList();
+            
+            // フォームクリア
+            document.getElementById('custom-task-title').value = '';
+            alert("カスタムタスクを追加しました！カレンダー内に差し込まれます。");
+        }
+
+        // カスタムタスクの削除
+        function deleteCustomTask(id) {
+            if (confirm("このカスタムタスクを削除しますか？")) {
+                tasks = tasks.filter(t => t.id !== id);
+                saveTasksToStorage();
+                renderTaskList();
+            }
+        }
+
+        // 辞書タブのレンダリング
+        function renderDictionary() {
+            const container = document.getElementById('dictionary-container');
+            container.innerHTML = '';
+
+            const searchVal = document.getElementById('keyword-search').value.toLowerCase();
+            const catVal = document.getElementById('keyword-category').value;
+
+            const filteredKeywords = dictionary.filter(k => {
+                const matchesSearch = k.term.toLowerCase().includes(searchVal) || k.desc.toLowerCase().includes(searchVal);
+                const matchesCategory = catVal === 'all' || k.category === catVal;
+                return matchesSearch && matchesCategory;
+            });
+
+            if (filteredKeywords.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-2 p-8 text-center text-slate-400 text-xs">
+                        該当するキーワードがありません
+                    </div>
+                `;
+                return;
+            }
+
+            filteredKeywords.forEach(k => {
+                let catBadge = '';
+                switch (k.category) {
+                    case 'history': catBadge = '<span class="text-[10px] bg-sky-50 text-sky-700 border border-sky-200 px-2 py-0.5 rounded font-bold">歴史・概要</span>'; break;
+                    case 'ml': catBadge = '<span class="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded font-bold">機械学習</span>'; break;
+                    case 'dl': catBadge = '<span class="text-[10px] bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 rounded font-bold">DL</span>'; break;
+                    case 'ethics': catBadge = '<span class="text-[10px] bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded font-bold">法律・倫理</span>'; break;
+                    case 'trend': catBadge = '<span class="text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded font-bold">時事・トレンド</span>'; break;
+                }
+
+                const cardHtml = `
+                    <div class="bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl p-4 transition-all">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-sm font-bold text-slate-900">${k.term}</h3>
+                            ${catBadge}
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed mb-3">${k.desc}</p>
+                        <button onclick="appendCheatText('・${k.term}：${k.desc}')" class="text-[10px] text-primary-600 hover:text-primary-700 hover:underline flex items-center gap-1 font-bold">
+                            <i class="fa-solid fa-plus-circle"></i> チートシートへ追加
+                        </button>
+                    </div>
+                `;
+                container.innerHTML += cardHtml;
+            });
+        }
+
+        function searchKeywords() {
+            renderDictionary();
+        }
+
+        function filterKeywords() {
+            renderDictionary();
+        }
+
+        // チートシート読み込み
+        function renderCheatSheet() {
+            const textarea = document.getElementById('cheat-sheet-textarea');
+            textarea.value = cheatSheetText;
+        }
+
+        // コピー機能
+        function exportCheatSheet() {
+            const textarea = document.getElementById('cheat-sheet-textarea');
+            textarea.select();
+            document.execCommand('copy');
+            alert("チートシートをクリップボードにコピーしました！試験中に別窓や別デバイスで共有する際に便利です。");
+        }
+
+        function renderYouTubePlaylist() {
+            const container = document.getElementById('youtube-playlist-container');
+            container.innerHTML = '';
+
+            ysDataVideos.forEach(v => {
+                const searchUrl = `https://www.youtube.com/results?search_query=ワイズデータ+G検定+${encodeURIComponent(v.key)}`;
+                
+                const cardHtml = `
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 hover:shadow-md transition-all flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <span class="bg-red-100 text-red-600 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                                    <i class="fa-brands fa-youtube"></i> ${v.label}
+                                </span>
+                                <span class="text-[11px] text-slate-400"><i class="fa-regular fa-clock"></i> ${v.duration}</span>
+                            </div>
+                            <h3 class="text-sm font-bold text-slate-900 mb-2">${v.title}</h3>
+                            <p class="text-xs text-slate-500 leading-relaxed mb-4">
+                                <strong>【主要ワード】</strong><br>
+                                <span class="text-slate-600">${v.words}</span>
+                            </p>
+                        </div>
+                        <div class="border-t border-slate-200 pt-3 flex justify-between items-center mt-auto">
+                            <span class="text-[10px] text-primary-600 bg-primary-50 px-2 py-1 rounded">シラバス完全対応</span>
+                            <a href="${searchUrl}" target="_blank" class="text-xs text-red-600 hover:text-red-700 font-bold hover:underline flex items-center gap-1">
+                                <i class="fa-solid fa-square-caret-right"></i> YouTubeで開く
+                            </a>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += cardHtml;
+            });
+        }
+
+        // グラフ描画（Chart.js）
+        function initChart() {
+            const ctx = document.getElementById('phaseChart').getContext('2d');
+            
+            // データ集計
+            const phases = [
+                { name: '第1期:土台', num: 1 },
+                { name: '第2期:核心', num: 2 },
+                { name: '第3期:仕上げ', num: 3 }
+            ];
+
+            const phaseRates = phases.map(p => {
+                const list = tasks.filter(t => t.phase === p.num);
+                const completed = list.filter(t => t.status === 'done').length;
+                return list.length > 0 ? Math.round((completed / list.length) * 100) : 0;
+            });
+
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['第1期 (土台)', '第2期 (核心)', '第3期 (仕上げ)'],
+                    datasets: [{
+                        label: '完了率 (%)',
+                        data: phaseRates,
+                        backgroundColor: [
+                            'rgba(59, 130, 246, 0.7)', // blue
+                            'rgba(245, 158, 11, 0.7)', // amber
+                            'rgba(16, 185, 129, 0.7)'  // emerald
+                        ],
+                        borderColor: [
+                            'rgba(59, 130, 246, 1)',
+                            'rgba(245, 158, 11, 1)',
+                            'rgba(16, 185, 129, 1)'
+                        ],
+                        borderWidth: 1,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: {
+                                font: { size: 10 }
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                font: { size: 10 }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        function updateChart() {
+            if (!chartInstance) return;
+            const phases = [1, 2, 3];
+            const phaseRates = phases.map(p => {
+                const list = tasks.filter(t => t.phase === p);
+                const completed = list.filter(t => t.status === 'done').length;
+                return list.length > 0 ? Math.round((completed / list.length) * 100) : 0;
+            });
+            chartInstance.data.datasets[0].data = phaseRates;
+            chartInstance.update();
+        }
+    </script>
+</body>
+</html>
